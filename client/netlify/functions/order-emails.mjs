@@ -219,6 +219,10 @@ export async function sendOrderNotification({ session, lineItems }) {
     session.shipping_cost?.amount_total ??
     0;
   const shipping = formatOrderMoney(shippingCents, currency);
+  const shippingLabel = String(metadata.shipping_label || "").trim();
+  const shippingLine = shippingLabel
+    ? `Livraison (${shippingLabel}) : ${shipping}`
+    : `Livraison : ${shipping}`;
   const total = formatOrderMoney(session.amount_total, currency);
   const paymentIntent = paymentIntentId(session);
   const paymentUrl = paymentIntent
@@ -259,7 +263,7 @@ export async function sendOrderNotification({ session, lineItems }) {
     </table>
     <p style="margin:0 0 8px;font-size:14px;line-height:1.7;color:#1a1a1a;text-align:right;">
       Sous-total : ${escapeHtml(subtotal)}<br />
-      Livraison : ${escapeHtml(shipping)}<br />
+      ${escapeHtml(shippingLine)}<br />
       ${metadata.coupon ? `Coupon : ${escapeHtml(metadata.coupon)}<br />` : ""}
       <strong style="font-size:18px;">Total payé : ${escapeHtml(total)}</strong>
     </p>
@@ -290,7 +294,7 @@ export async function sendOrderNotification({ session, lineItems }) {
         ...rows.map((row) => row.text),
         "",
         `Sous-total : ${subtotal}`,
-        `Livraison : ${shipping}`,
+        shippingLine,
         `Total payé : ${total}`,
         metadata.coupon ? `Coupon : ${metadata.coupon}` : "",
         metadata.note ? `Note : ${metadata.note}` : "",
@@ -323,6 +327,19 @@ export async function sendCustomerOrderConfirmation({ session, lineItems }) {
 
   const currency = String(session.currency || "eur").toUpperCase();
   const rows = buildOrderLineRows(lineItems, currency);
+  const subtotal = formatOrderMoney(
+    session.amount_subtotal ?? session.amount_total,
+    currency,
+  );
+  const shippingCents =
+    session.total_details?.amount_shipping ??
+    session.shipping_cost?.amount_total ??
+    0;
+  const shipping = formatOrderMoney(shippingCents, currency);
+  const shippingLabel = String(metadata.shipping_label || "").trim();
+  const shippingLine = shippingLabel
+    ? `Livraison (${shippingLabel}) : ${shipping}`
+    : `Livraison : ${shipping}`;
   const total = formatOrderMoney(session.amount_total, currency);
   const firstName = String(customer.name || "")
     .trim()
@@ -355,7 +372,12 @@ export async function sendCustomerOrderConfirmation({ session, lineItems }) {
       </thead>
       <tbody>${rows.map((row) => row.html).join("")}</tbody>
     </table>
-    <p style="margin:0 0 18px;font-size:18px;text-align:right;color:#1a1a1a;"><strong>Total : ${escapeHtml(total)}</strong></p>
+    <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#1a1a1a;text-align:right;">
+      Sous-total : ${escapeHtml(subtotal)}<br />
+      ${escapeHtml(shippingLine)}<br />
+      ${metadata.coupon ? `Coupon : ${escapeHtml(metadata.coupon)}<br />` : ""}
+      <strong style="font-size:18px;">Total : ${escapeHtml(total)}</strong>
+    </p>
     ${
       customer.address || locationLine
         ? `<p style="margin:0 0 12px;font-size:14px;line-height:1.7;color:#1a1a1a;"><strong>Adresse de livraison :</strong><br />${escapeHtml(
@@ -386,6 +408,9 @@ export async function sendCustomerOrderConfirmation({ session, lineItems }) {
         "Articles :",
         ...rows.map((row) => row.text),
         "",
+        `Sous-total : ${subtotal}`,
+        shippingLine,
+        metadata.coupon ? `Coupon : ${metadata.coupon}` : "",
         `Total : ${total}`,
         customer.address ? `Adresse : ${customer.address}` : "",
         locationLine || "",
