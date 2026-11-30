@@ -9,6 +9,7 @@ import { useCart } from '../context/CartContext'
 import api from '../services/api'
 import { formatPrice } from '../utils/format'
 import { productPath } from '../lib/seo'
+import { SHIPPING_ZONES, shippingAmount } from '../data/shippingZones'
 
 const emptyCustomer = {
   name: '',
@@ -27,6 +28,7 @@ export default function CartPage() {
   const [couponMessage, setCouponMessage] = useState('')
   const [couponBusy, setCouponBusy] = useState(false)
   const [offer, setOffer] = useState(null)
+  const [shippingZone, setShippingZone] = useState('fr')
   const [newsletterOptIn, setNewsletterOptIn] = useState(false)
   const [status, setStatus] = useState('idle')
   const [orderId, setOrderId] = useState(null)
@@ -89,7 +91,10 @@ export default function CartPage() {
     0,
     Math.round((subtotal - offerDiscount) * 100) / 100,
   )
-  const payable = coupon ? coupon.total : afterOffer
+  const shippingFee = shippingAmount(shippingZone)
+  const productsTotal = coupon ? coupon.total : afterOffer
+  const payable =
+    Math.round((productsTotal + shippingFee) * 100) / 100
 
   useEffect(() => {
     if (!items.length) {
@@ -167,6 +172,7 @@ export default function CartPage() {
         items,
         note,
         couponCode: coupon?.code || '',
+        shippingZone,
         newsletterOptIn,
       })
       window.location.assign(data.url)
@@ -321,10 +327,14 @@ export default function CartPage() {
               >
                 <div className="border border-ink/10 bg-fog/60 p-5 md:p-6">
                   <p className="text-[11px] uppercase tracking-[0.16em] text-muted">
-                    {coupon || offer ? 'Total après réduction' : 'Total'}
+                    Total
                   </p>
                   <p className="mt-1 font-display text-3xl tabular-nums">
                     {formatPrice(payable)}
+                  </p>
+                  <p className="mt-2 text-sm text-ink/65">
+                    Articles {formatPrice(productsTotal)} + livraison{' '}
+                    {formatPrice(shippingFee)}
                   </p>
                   {offer ? (
                     <p className="mt-2 text-sm text-ink/65">
@@ -339,6 +349,40 @@ export default function CartPage() {
                     </p>
                   ) : null}
                 </div>
+
+                <fieldset>
+                  <legend className="mb-2 text-[11px] uppercase tracking-[0.14em] text-ink/70">
+                    Livraison *
+                  </legend>
+                  <div className="space-y-2">
+                    {SHIPPING_ZONES.map((zone) => (
+                      <label
+                        key={zone.id}
+                        className={`flex cursor-pointer items-center justify-between gap-3 border px-3 py-2.5 text-sm ${
+                          shippingZone === zone.id
+                            ? 'border-ink bg-fog'
+                            : 'border-ink/15'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <input
+                            type="radio"
+                            name="shippingZone"
+                            value={zone.id}
+                            checked={shippingZone === zone.id}
+                            onChange={() => setShippingZone(zone.id)}
+                            className="accent-ink"
+                            required
+                          />
+                          {zone.label}
+                        </span>
+                        <span className="shrink-0 tabular-nums text-ink/80">
+                          {formatPrice(zone.amount)}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
 
                 <div>
                   <p className="mb-1.5 text-[11px] uppercase tracking-[0.14em] text-ink/70">

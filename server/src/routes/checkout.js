@@ -16,6 +16,10 @@ import {
   activeOffers,
   readOffers,
 } from "../../../client/netlify/functions/offer-store.mjs";
+import {
+  resolveShippingZone,
+  stripeShippingOptions,
+} from "../../../client/netlify/functions/shipping-zones.mjs";
 
 const router = Router();
 const logoPath = path.resolve(
@@ -75,6 +79,11 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Le panier est vide." });
     }
 
+    const shipping = resolveShippingZone(req.body?.shippingZone);
+    if (!shipping) {
+      return res.status(400).json({ error: "Choisissez une zone de livraison." });
+    }
+
     const offers = activeOffers(await readOffers());
     const { lineItems } = checkoutLines(items, offers);
 
@@ -107,6 +116,7 @@ router.post("/", async (req, res) => {
       customer_email: email,
       payment_intent_data: { receipt_email: email },
       line_items: lineItems,
+      shipping_options: stripeShippingOptions(shipping),
       ...(discounts ? { discounts } : {}),
       success_url: `${clientUrl()}/cart?payment=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${clientUrl()}/cart?payment=cancel`,
@@ -116,6 +126,8 @@ router.post("/", async (req, res) => {
         address,
         note,
         coupon: couponCode,
+        shipping_zone: shipping.id,
+        shipping_label: shipping.label,
         newsletter_opt_in: req.body?.newsletterOptIn === true ? "true" : "false",
       },
       branding_settings: {

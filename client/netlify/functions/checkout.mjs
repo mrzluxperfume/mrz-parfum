@@ -5,6 +5,10 @@ import { discountFromCoupon, findPromotion } from "./coupon-stripe.mjs";
 import { checkoutLines } from "./offer-logic.mjs";
 import { activeOffers, readOffers } from "./offer-store.mjs";
 import { reserveOrderNumber } from "./order-number.mjs";
+import {
+  resolveShippingZone,
+  stripeShippingOptions,
+} from "./shipping-zones.mjs";
 
 function getSupabase() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -40,6 +44,11 @@ export async function handler(event) {
       return json(400, { error: "Le panier est vide." });
     }
 
+    const shipping = resolveShippingZone(body.shippingZone);
+    if (!shipping) {
+      return json(400, { error: "Choisissez une zone de livraison." });
+    }
+
     const offers = activeOffers(await readOffers());
     const { lineItems } = checkoutLines(items, offers);
 
@@ -72,6 +81,7 @@ export async function handler(event) {
       customer_email: email,
       payment_intent_data: { receipt_email: email },
       line_items: lineItems,
+      shipping_options: stripeShippingOptions(shipping),
       ...(discounts ? { discounts } : {}),
       success_url: `${clientUrl()}/cart?payment=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${clientUrl()}/cart?payment=cancel`,
@@ -81,6 +91,8 @@ export async function handler(event) {
         address,
         note,
         coupon: couponCode,
+        shipping_zone: shipping.id,
+        shipping_label: shipping.label,
         newsletter_opt_in: body.newsletterOptIn === true ? "true" : "false",
       },
       branding_settings: {
